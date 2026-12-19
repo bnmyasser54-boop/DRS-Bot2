@@ -192,7 +192,7 @@ public sealed class UpdateService : IDisposable
             var manifest = _availableManifest;
             if (Current.Status != UpdateStatus.Available || manifest == null)
             {
-                SetError("No verified update is ready to install. Run 'Check now' first.");
+                SetError("No verified update is ready to install. Run 'Check for updates' first.");
                 return false;
             }
 
@@ -238,14 +238,19 @@ public sealed class UpdateService : IDisposable
                 var planPath = Path.Combine(_updatesDir, "update-plan.json");
                 File.WriteAllText(planPath, JsonSerializer.Serialize(plan, ProtocolJson.Options));
 
-                if (!File.Exists(_updaterExePath))
-                    throw new UpdateException(ErrorCodes.UpdateFailed, "OasisManager.Updater.exe was not found in the installation folder. Reinstall the Lite package.");
+                // Run the updater from a private copy under the Manager data folder instead of from
+                // the installation folder. A process cannot overwrite the assemblies it has loaded
+                // itself, and the updater needs to replace OasisManager.Shared.dll and its own
+                // OasisManager.Updater.* files in the installation folder.
+                var runnerDir = Path.Combine(_updatesDir, "runner");
+                PrepareUpdaterRunner(runnerDir);
+                var runnerExe = Path.Combine(runnerDir, "OasisManager.Updater.exe");
 
                 var psi = new ProcessStartInfo
                 {
-                    FileName = _updaterExePath,
+                    FileName = runnerExe,
                     Arguments = $"--plan \"{planPath}\"",
-                    WorkingDirectory = _installDir,
+                    WorkingDirectory = runnerDir,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 };
@@ -283,6 +288,32 @@ public sealed class UpdateService : IDisposable
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private void PrepareUpdaterRunner(string runnerDir)
+    {
+        if (!File.Exists(_updaterExePath))
+            throw new UpdateException(ErrorCodes.UpdateFailed, "OasisManager.Updater.exe was not found in the installation folder. Reinstall the Lite package.");
+
+        // A previous updater process has already exited by the time a new update is installed.
+        try { if (Directory.Exists(runnerDir)) Directory.Delete(runnerDir, true); } catch { /* best effort */ }
+        Directory.CreateDirectory(runnerDir);
+
+        var files = new[]
+        {
+            "OasisManager.Updater.exe",
+            "OasisManager.Updater.dll",
+            "OasisManager.Updater.deps.json",
+            "OasisManager.Updater.runtimeconfig.json",
+            "OasisManager.Shared.dll",
+        };
+        foreach (var name in files)
+        {
+            var source = Path.Combine(_installDir, name);
+            if (!File.Exists(source))
+                throw new UpdateException(ErrorCodes.UpdateFailed, $"The updater file '{name}' was not found in the installation folder. Reinstall the Lite package.");
+            File.Copy(source, Path.Combine(runnerDir, name), true);
         }
     }
 

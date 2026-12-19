@@ -302,23 +302,19 @@ public sealed class PipeBridgeClient : IAsyncDisposable
         }
     }
 
+    private int _disposed;
+
     public async ValueTask DisposeAsync()
     {
-        _cts.Cancel();
-        try
+        // DisposeAsync can be called concurrently (shutdown path + session loop); only the first
+        // caller tears the connection down, the others just wait for the read loop to finish.
+        var first = Interlocked.Exchange(ref _disposed, 1) == 0;
+        if (first)
         {
-            _pipe.Dispose();
-        }
-        catch
-        {
-            // ignore
-        }
-
-        if (_readTask != null)
-        {
+            try { _cts.Cancel(); } catch (ObjectDisposedException) { /* already gone */ }
             try
             {
-                await _readTask.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                _pipe.Dispose();
             }
             catch
             {
@@ -326,6 +322,22 @@ public sealed class PipeBridgeClient : IAsyncDisposable
             }
         }
 
-        _cts.Dispose();
+        var readTask = _readTask;
+        if (readTask != null)
+        {
+            try
+            {
+                await readTask.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+
+        if (first)
+        {
+            try { _cts.Dispose(); } catch (ObjectDisposedException) { /* ignore */ }
+        }
     }
 }
