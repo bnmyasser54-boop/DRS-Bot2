@@ -131,7 +131,7 @@
 
                         <Border Background="#171D25" BorderBrush="#26303B" BorderThickness="1" CornerRadius="8" Padding="10">
                             <StackPanel>
-                                <TextBlock Text="UPDATES" Style="{StaticResource LabelText}" />
+                                <TextBlock Text="AUTO-UPDATE" Style="{StaticResource LabelText}" />
                                 <TextBlock Text="{Binding UpdateTitle}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,4,0,0" />
                                 <TextBlock Text="{Binding UpdateDetail}" Style="{StaticResource MutedText}" Margin="0,3,0,0" />
                                 <ProgressBar Value="{Binding UpdateProgress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,8,0,0"
