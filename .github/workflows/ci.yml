@@ -3,8 +3,6 @@ name: Build, Test and Release
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
     inputs:
       full_build:
@@ -51,6 +49,14 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
       - name: Change detection self-test
         shell: pwsh
         run: pwsh -NoProfile -File scripts/detect-changes.ps1 -SelfTest
@@ -60,7 +66,6 @@ jobs:
         shell: pwsh
         run: |
           $base = '${{ github.event.before }}'
-          if ('${{ github.event_name }}' -eq 'pull_request') { $base = '${{ github.event.pull_request.base.sha }}' }
           $params = @('-Base', $base, '-Head', 'HEAD')
           if ('${{ inputs.full_build }}' -eq 'true' -or '${{ inputs.build_full_portable }}' -eq 'true') { $params += '-ForceFull' }
           & pwsh -NoProfile -File scripts/detect-changes.ps1 @params
