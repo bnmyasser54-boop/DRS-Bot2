@@ -107,7 +107,7 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
 
 ### 3.3 Manager UI
 
-- Sidebar (visible on every page): profiles list + Add / Rename / Remove, page navigation, **Launch OasisBot**, **Close OasisBot**, **Start bot**, **Stop bot**, **Open Original UI**, **Show Original UI**, **Hide Original UI**, update status with **Check now** / **Install update and restart**, and version/commit info.
+- Sidebar (visible on every page): profiles list + Add / Rename / Remove, page navigation, **Launch OasisBot**, **Close OasisBot**, **Start bot**, **Stop bot**, **Open Original UI**, **Show Original UI**, **Hide Original UI**, update status with **Check for updates** / **Install update and restart**, and version/commit info.
 - `Start bot` / `Stop bot` act through the Bridge on the already-running connected process; they never start a second bot. `Launch OasisBot` starts the process; `Close OasisBot` closes it (graceful close request, then process-tree termination).
 - One active bot session at a time. Adding, renaming, removing or switching profiles is disabled while a session is running.
 - Pages:
@@ -277,7 +277,7 @@ Manual full builds: **Actions → Build, Test and Release → Run workflow**, ti
 ## 8. Automatic updates
 
 - On startup (after 4 s) and every 6 hours the Manager fetches `https://github.com/bnmyasser54-boop/DRS-Bot2/releases/download/latest-update/update-manifest.json`, validates it (version, commit, SHA-256 format, size limit, HTTPS GitHub release URL under this repository) and compares versions.
-- Sidebar shows the status: checking, up to date, update available, downloading (with progress), installing, or error. **Check now** re-checks; **Install update and restart** appears only when a verified update is available.
+- Sidebar shows the status: checking, up to date, update available, downloading (with progress), installing, or error. **Check for updates** re-checks; **Install update and restart** appears only when a verified update is available.
 - Install flow: download to `%LOCALAPPDATA%\OasisManager\updates\OasisManager-AutoUpdate-<version>.zip.download` → enforce the size limit → verify size and SHA-256 → write `updates\update-plan.json` → start `OasisManager.Updater.exe --plan <plan>` → Manager closes (stopping any running bot first).
 - `OasisManager.Updater.exe` waits for the Manager PID to exit (up to 90 s), re-verifies the package, extracts only whitelisted entries (zip-slip and size/entry-count limits), backs up replaced files, applies the files, deletes the plan/zip and restarts the Manager. On any failure it rolls back, writes `%LOCALAPPDATA%\OasisManager\update.log` and restarts the existing Manager untouched.
 - Exit codes: `0` success, `1` apply failed or was rolled back (the existing Manager is restarted untouched), `2` invalid plan, `3` the Manager did not exit in time, `4` the Manager executable could not be found/restarted, `5` unexpected updater error (see `src/OasisManager.Updater/Program.cs` and `update.log`).

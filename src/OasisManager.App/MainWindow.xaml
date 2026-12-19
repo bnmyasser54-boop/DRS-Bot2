@@ -137,7 +137,7 @@
                                 <ProgressBar Value="{Binding UpdateProgress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,8,0,0"
                                              Foreground="#4C9AFF" Background="#232C38" BorderThickness="0"
                                              Visibility="{Binding UpdateProgressVisibility}" />
-                                <Button Content="Check now" Command="{Binding CheckNowCommand}" Style="{StaticResource SmallButton}" HorizontalAlignment="Stretch" Margin="0,8,0,4" />
+                                <Button Content="Check for updates" Command="{Binding CheckNowCommand}" Style="{StaticResource SmallButton}" HorizontalAlignment="Stretch" Margin="0,8,0,4" />
                                 <Button Content="Install update and restart" Command="{Binding InstallUpdateCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" />
                             </StackPanel>
                         </Border>
