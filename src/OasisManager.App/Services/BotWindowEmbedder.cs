@@ -37,10 +37,9 @@ public sealed class BotWindowEmbedder : IDisposable
     private bool _userHidden;
     private bool _disposed;
 
-    // Start the readiness timer only after the main form has at least one child control.
-    // Child-window counts can legitimately change while WinForms finishes building its UI,
-    // so count changes must not restart the timer once initialization has visibly begun.
-    private static readonly TimeSpan MinControlsReadyBeforeEmbed = TimeSpan.FromSeconds(5);
+    // Do not reparent while the bot's UI thread is creating the form/control tree.
+    // Require one stable HWND and an unchanged non-empty child tree over several polls.
+    private static readonly TimeSpan MinStableBeforeEmbed = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan EmbedGiveUpAfter = TimeSpan.FromSeconds(30);
     private const int MinChildWindowsBeforeEmbed = 1;
 
@@ -82,11 +81,10 @@ public sealed class BotWindowEmbedder : IDisposable
         {
             try
             {
-                var watcherStartedAt = DateTime.UtcNow;
+                var startedAt = DateTime.UtcNow;
                 IntPtr candidate = IntPtr.Zero;
                 var candidateSince = DateTime.MinValue;
-                var controlsReadySince = DateTime.MinValue;
-                var noWindowWarningLogged = false;
+                var previousChildCount = -1;
 
                 while (!token.IsCancellationRequested)
                 {
@@ -98,58 +96,38 @@ public sealed class BotWindowEmbedder : IDisposable
                     var hwnd = FindMainWindow(process.Id);
                     if (hwnd != IntPtr.Zero)
                     {
-                        noWindowWarningLogged = false;
                         var children = CountChildWindows(hwnd);
-                        if (hwnd != candidate)
+                        if (hwnd != candidate || children != previousChildCount)
                         {
                             candidate = hwnd;
                             candidateSince = DateTime.UtcNow;
-                            controlsReadySince = DateTime.MinValue;
+                            previousChildCount = children;
                         }
 
-                        if (children >= MinChildWindowsBeforeEmbed)
-                        {
-                            if (controlsReadySince == DateTime.MinValue)
-                                controlsReadySince = DateTime.UtcNow;
-                        }
-                        else
-                        {
-                            controlsReadySince = DateTime.MinValue;
-                        }
-
-                        var controlsReadyFor = controlsReadySince == DateTime.MinValue
-                            ? TimeSpan.Zero
-                            : DateTime.UtcNow - controlsReadySince;
-                        var stable = controlsReadyFor >= MinControlsReadyBeforeEmbed;
-                        var gaveUpWaiting = DateTime.UtcNow - candidateSince >= EmbedGiveUpAfter;
+                        var stableFor = DateTime.UtcNow - candidateSince;
+                        var stable = stableFor >= MinStableBeforeEmbed && children >= MinChildWindowsBeforeEmbed;
+                        var gaveUpWaiting = DateTime.UtcNow - startedAt >= EmbedGiveUpAfter;
 
                         if (stable || gaveUpWaiting)
                         {
-                            var finished = await _dispatcher.InvokeAsync(() =>
+                            await _dispatcher.InvokeAsync(() =>
                             {
                                 if (token.IsCancellationRequested || _disposed)
-                                    return true;
+                                    return;
 
                                 if (stable)
-                                    return EmbedWindow(hwnd);
-
-                                UseSeparateWindowFallback(hwnd, $"The OasisBot window/control tree did not reach a safe embedding state within {EmbedGiveUpAfter.TotalSeconds:0} seconds (last child count: {children}); keeping it separate.");
-                                return true;
+                                    EmbedWindow(hwnd);
+                                else
+                                    UseSeparateWindowFallback(hwnd, "The OasisBot window did not become stable in time; keeping it separate to avoid disrupting WinForms initialization.");
                             });
-                            if (finished)
-                                return;
+                            return;
                         }
                     }
                     else
                     {
                         candidate = IntPtr.Zero;
                         candidateSince = DateTime.MinValue;
-                        controlsReadySince = DateTime.MinValue;
-                        if (!noWindowWarningLogged && DateTime.UtcNow - watcherStartedAt >= EmbedGiveUpAfter)
-                        {
-                            noWindowWarningLogged = true;
-                            _log?.Invoke("Could not find OasisBot's visible main window yet; continuing to watch without changing the bot window.");
-                        }
+                        previousChildCount = -1;
                     }
 
                     await Task.Delay(350, token).ConfigureAwait(false);
@@ -259,13 +237,12 @@ public sealed class BotWindowEmbedder : IDisposable
             RaiseStateChanged();
     }
 
-    private bool EmbedWindow(IntPtr hwnd)
+    private void EmbedWindow(IntPtr hwnd)
     {
         // Re-validate right before touching the window: it may have been closed,
-        // hidden or already reparented since the watcher last saw it. Return false
-        // so the watcher can find/retry if the HWND changed during the dispatcher hop.
+        // hidden or already reparented since the watcher last saw it.
         if (!Win32.IsWindow(hwnd) || !Win32.IsWindowVisible(hwnd) || Win32.GetParent(hwnd) != IntPtr.Zero)
-            return false;
+            return;
 
         _botHwnd = hwnd;
         var panelHandle = _panel.Handle;
@@ -295,7 +272,7 @@ public sealed class BotWindowEmbedder : IDisposable
         if (!ok)
         {
             UseSeparateWindowFallback(hwnd, "Embedding was rejected; restored the original window style and kept OasisBot in a separate window.");
-            return true;
+            return;
         }
 
         _embedded = true;
@@ -309,7 +286,6 @@ public sealed class BotWindowEmbedder : IDisposable
         ResizeEmbedded();
         _log?.Invoke("embedded the real OasisBot main window inside the Manager.");
         RaiseStateChanged();
-        return true;
     }
 
     private void UseSeparateWindowFallback(IntPtr hwnd, string reason)
