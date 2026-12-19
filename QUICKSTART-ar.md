@@ -123,8 +123,6 @@
 | ظهور "Separate window fallback" | لم يتمكن المدير من دمج النافذة، فتم تصغير النافذة الأصلية. استخدم **Show Original UI** و **Hide Original UI** للتحكم بها. |
 | إعدادات Skills/Protection لا تظهر | يجب تسجيل الدخول وتحميل الشخصية أولاً. |
 | فشل التحقق من التحديث | تحقق من اتصال الإنترنت ثم اضغط **Check for updates**. |
-| نافذة JIT debugging فيها `Failed to set Win32 parent window of the Control (5023)` | هذا تعارض عند دمج نافذة WinForms الخاصة بـ OasisBot. في الإصدار المعدّل من المدير تم تعطيل الدمج بين العمليتين لتجنّب الكراش؛ ستُفتح الواجهة كنافذة منفصلة ويمكن إظهارها من **Show Original UI**. حدّث OasisManager ثم أعد المحاولة. |
-| نافذة JIT debugging فيها `Access is denied` عند الضغط على Start Client | هذا استثناء غير معالج داخل OasisBot عند تسجيل مراقبة خروج عميل اللعبة؛ قد تكون صلاحيات Windows/حماية العميل تمنع فتح مقبض المراقبة. الإغلاق قد يحدث بعد أن يبدأ العميل. جرّب تشغيل OasisBot واللعبة بنفس مستوى الصلاحيات وتأكد أن نسخة العميل مدعومة. يتوفر إصلاح مصدر اختياري في `patches/0002-tolerate-client-exit-monitoring-access-denied.patch`، لكنه يتطلب بناء OasisBot من المصدر؛ النسخة الرسمية المرفقة لا تتغير تلقائياً. |
 | Manager توقف فجأة | التفاصيل في `%LOCALAPPDATA%\OasisManager\manager-crash.log`. |
 
 ---

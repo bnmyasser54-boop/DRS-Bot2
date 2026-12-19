@@ -7,11 +7,10 @@
 .DESCRIPTION
     The patches are optional: the Manager isolates profile data with a per-profile runtime
     sandbox (hardlinks + junctions) that works with the stock official portable, no rebuild.
-    Patch 0001 makes a source build honour OASISBOT_USER_ROOT directly in Kernel.UserPath.
-    Patch 0002 prevents an access-denied exit-monitor registration from crashing OasisBot
-    after the game client starts. Both patches require building OasisBot from source to take effect.
+    Building OasisBot from source with patch 0001 additionally makes OasisBot honour
+    OASISBOT_USER_ROOT directly in Kernel.UserPath.
 
-    The patches are verified against the pinned source commit
+    The patch is verified against the pinned source commit
     333392804c241197e4b6895cb21cb3f1bf747ad5 (tag 2.10.1).
 
 .EXAMPLE

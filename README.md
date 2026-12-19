@@ -90,7 +90,6 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
   It then starts `Runtime\OasisBot.exe -p Default` with the Bridge environment variables. The Bot folder itself is never modified for the bundled bot (for an external folder, only the two Bridge DLLs are copied into its `Data\Plugins`).
 - Existing user data is never deleted or overwritten. Removing a profile only removes it from the Manager list; the `User` folder stays on disk. Renaming changes the display name only. Adding a profile reuses an existing folder only by adding a numeric suffix (e.g. `Name-2`).
 - Optional: building OasisBot from source with `patches/0001-respect-OASISBOT_USER_ROOT.patch` makes OasisBot honour `OASISBOT_USER_ROOT` directly (the Manager always sets it as well). This is **not required** for the stock portable.
-- Optional source patch `patches/0002-tolerate-client-exit-monitoring-access-denied.patch` handles Win32 error 5 when OasisBot registers for game-client exit events. It prevents that monitoring failure from crashing OasisBot after the client starts; it must be applied and built into OasisBot to affect the bot. The official prebuilt portable is intentionally hash-pinned and is not modified by this Manager.
 
 ### 3.2 Bridge (OasisBot side)
 
@@ -117,17 +116,16 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
   - **General**, **Skills**, **Protection** — only the settings whitelisted in `OasisManager.Shared/Settings/SettingsCatalog.cs`; each edit is sent immediately through the Bridge and reverted with a reason if rejected. General settings load when the Bridge connects; Skills/Protection load once a character is loaded.
   - **Logs** — live Manager log (`logs\manager.log`) and Bridge log (`logs\bridge.log`).
   - **Coverage** — honest feature matrix (`custom` / `partial` / `original-only`).
-  - **Original Bot** — access to the real OasisBot main window (never the splash screen); currently shown as a separate window for stability.
+  - **Original Bot** — the real OasisBot main window embedded via `WindowsFormsHost` + Win32 `SetParent` (never the splash screen).
   - **Settings** — external OasisBot 2.10.1 folder selection/reset, data folders, update info, version/about.
 - Notice banner shows successes/errors (for example "Character is not loaded. Log in through the Original Bot page first.").
 
 ### 3.4 Embedding the original window
 
 - `BotWindowEmbedder` waits for a top-level, visible window of the launched process whose title starts with `OasisBot` (not `Splash`), rectangle is at least 800×550 and class starts with `WindowsForms`.
-- The Manager waits for the same visible OasisBot window (title starts with `OasisBot`, not `Splash`) to remain stable and have child controls.
-- Cross-process `SetParent` embedding is disabled by default because the reported OasisBot WinForms crash (Win32Exception 5023) occurs during control creation. The Manager uses its separate-window fallback instead, minimizing the window after detection; **Show/Hide Original UI** restores or hides it.
-- The prior embedding implementation remains behind a code-level safety switch, but is not enabled until it can be verified against OasisBot on Windows.
-- **Show/Hide Original UI** show or hide the separate OasisBot window without closing the bot.
+- Saves the original style, switches to a child style (`WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`), calls `SetParent` into a WinForms panel inside the `WindowsFormsHost`, resizes with the host.
+- If the style change or `SetParent` fails, it restores the exact original style, re-parents to the desktop and minimizes the window; the UI then reports "Separate window fallback" and Show/Hide Original UI operate on the separate window.
+- **Show/Hide Original UI** toggle the embedded host or the separate fallback window without closing the bot.
 - Closing the Manager stops any launched OasisBot process (graceful `WM_CLOSE`, then process-tree kill). Crashes are written to `%LOCALAPPDATA%\OasisManager\manager-crash.log` and the child process is killed by the crash handler.
 
 ---
