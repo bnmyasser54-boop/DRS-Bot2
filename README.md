@@ -124,7 +124,7 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
 ### 3.4 Embedding the original window
 
 - `BotWindowEmbedder` waits for a top-level, visible window of the launched process whose title starts with `OasisBot` (not `Splash`), rectangle is at least 800×550 and class starts with `WindowsForms`.
-- The Manager waits until the same visible OasisBot window and its child-control count remain unchanged for five seconds before embedding, to avoid reparenting while WinForms is still creating controls.
+- The Manager waits until the same visible OasisBot window has at least one child control for five continuous seconds before embedding. Changes in child count during normal WinForms initialization do not restart the timer.
 - It saves the original window style, reparents the OasisBot window into the `WindowsFormsHost` panel, then applies the child styles and resizes it with the host.
 - It does not issue an extra `ShowWindow` call to the reparented OasisBot form; the WPF host controls embedded visibility, avoiding an unnecessary `WM_SHOWWINDOW` during WinForms initialization.
 - If the window does not stabilize within 30 seconds or `SetParent` is rejected, the Manager restores the original style and uses the separate-window fallback; **Show/Hide Original UI** controls the embedded host or fallback window.
@@ -258,7 +258,7 @@ Settings → **Choose OasisBot 2.10.1 folder…** accepts another folder only if
 
 ## 7. Change detection and CI
 
-`.github/workflows/ci.yml` runs on Windows for pushes to `main`, pull requests and manual dispatch:
+`.github/workflows/ci.yml` runs on Windows for pushes to `main` and manual dispatch. It intentionally does not build pull requests; this avoids building the same change once for the PR and a second time after merge. The single main-branch run performs tests, package verification and publishing.
 
 1. `scripts/detect-changes.ps1 -SelfTest` (change-detection rules are unit-tested in CI).
 2. Classifies the diff:
@@ -267,7 +267,7 @@ Settings → **Choose OasisBot 2.10.1 folder…** accepts another folder only if
    - `src/OasisManager.Shared/**` → both Manager and Bridge.
    - `patches/**`, `scripts/**`, `.github/**`, `Directory.Build.props`, `VERSION`, `.gitmodules`, `OASISBOT_REF.json`, or unknown paths → full rebuild.
    - `README.md`, `QUICKSTART-ar.md`, `docs/**`, `.gitignore` only → **no binary rebuild, no release**.
-3. First push / new branch / manual `full_build` → full rebuild.
+3. A main push with no valid base commit or a manual `full_build` dispatch → full rebuild.
 4. Restores, runs the protocol tests, downloads and hash-verifies the official OasisBot portable (cached), builds only what is needed, packs `OasisManager-Lite.zip` + `OasisManager-AutoUpdate.zip` + `OasisManager-Update.zip` + `update-manifest.json`, and runs `scripts/verify-package.ps1`.
 5. The `release` job (only on pushes to `main`, least-privilege `contents: write`) downloads the previous `OasisManager-AutoUpdate.zip` as baseline, uploads the new packages to the `latest-update` release and uploads `update-manifest.json` **last** so clients never see a manifest pointing at a missing zip.
 
