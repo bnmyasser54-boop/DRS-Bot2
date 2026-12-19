@@ -117,17 +117,17 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
   - **General**, **Skills**, **Protection** — only the settings whitelisted in `OasisManager.Shared/Settings/SettingsCatalog.cs`; each edit is sent immediately through the Bridge and reverted with a reason if rejected. General settings load when the Bridge connects; Skills/Protection load once a character is loaded.
   - **Logs** — live Manager log (`logs\manager.log`) and Bridge log (`logs\bridge.log`).
   - **Coverage** — honest feature matrix (`custom` / `partial` / `original-only`).
-  - **Original Bot** — access to the real OasisBot main window (never the splash screen); currently shown as a separate window for stability.
+  - **Original Bot** — the real OasisBot main window embedded in the Manager (never the splash screen); a separate-window fallback is available if embedding fails.
   - **Settings** — external OasisBot 2.10.1 folder selection/reset, data folders, update info, version/about.
 - Notice banner shows successes/errors (for example "Character is not loaded. Log in through the Original Bot page first.").
 
 ### 3.4 Embedding the original window
 
 - `BotWindowEmbedder` waits for a top-level, visible window of the launched process whose title starts with `OasisBot` (not `Splash`), rectangle is at least 800×550 and class starts with `WindowsForms`.
-- The Manager waits for the same visible OasisBot window (title starts with `OasisBot`, not `Splash`) to remain stable and have child controls.
-- Cross-process `SetParent` embedding is disabled by default because the reported OasisBot WinForms crash (Win32Exception 5023) occurs during control creation. The Manager uses its separate-window fallback instead, minimizing the window after detection; **Show/Hide Original UI** restores or hides it.
-- The prior embedding implementation remains behind a code-level safety switch, but is not enabled until it can be verified against OasisBot on Windows.
-- **Show/Hide Original UI** show or hide the separate OasisBot window without closing the bot.
+- The Manager waits until the same visible OasisBot window and its child-control count remain unchanged for five seconds before embedding, to avoid reparenting while WinForms is still creating controls.
+- It saves the original window style, reparents the OasisBot window into the `WindowsFormsHost` panel, then applies the child styles and resizes it with the host.
+- It does not issue an extra `ShowWindow` call to the reparented OasisBot form; the WPF host controls embedded visibility, avoiding an unnecessary `WM_SHOWWINDOW` during WinForms initialization.
+- If the window does not stabilize within 30 seconds or `SetParent` is rejected, the Manager restores the original style and uses the separate-window fallback; **Show/Hide Original UI** controls the embedded host or fallback window.
 - Closing the Manager stops any launched OasisBot process (graceful `WM_CLOSE`, then process-tree kill). Crashes are written to `%LOCALAPPDATA%\OasisManager\manager-crash.log` and the child process is killed by the crash handler.
 
 ---

@@ -13,10 +13,11 @@ namespace OasisManager.App.Services;
 
 /// <summary>
 /// Finds the real OasisBot main window (title "OasisBot...", large size) and never selects the splash screen.
-/// It keeps the external WinForms window separate by default: cross-process SetParent was associated
-/// with Win32Exception 5023 during OasisBot control creation. The window is minimized after startup,
-/// and Show/Hide Original UI operate on it as a separate window. The embedding implementation remains
-/// available behind an explicit code-level safety switch, but is disabled until validated on Windows.
+/// Waits for OasisBot's WinForms main window to finish its initial control creation before embedding
+/// it inside the Manager. Reparenting during initialization was associated with Win32Exception 5023;
+/// the window is therefore embedded only after its handle and child-control tree remain stable.
+/// If readiness checks or SetParent fail, the original styles are restored and the separate-window
+/// fallback remains available through Show/Hide Original UI.
 /// </summary>
 public sealed class BotWindowEmbedder : IDisposable
 {
@@ -36,16 +37,11 @@ public sealed class BotWindowEmbedder : IDisposable
     private bool _userHidden;
     private bool _disposed;
 
-    // Embedding safety: the same window must be seen for a while and must already have
-    // child controls before we reparent it. See the class summary.
-    private static readonly TimeSpan MinVisibleBeforeEmbed = TimeSpan.FromSeconds(3);
+    // Do not reparent while the bot's UI thread is creating the form/control tree.
+    // Require one stable HWND and an unchanged non-empty child tree over several polls.
+    private static readonly TimeSpan MinStableBeforeEmbed = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan EmbedGiveUpAfter = TimeSpan.FromSeconds(30);
     private const int MinChildWindowsBeforeEmbed = 1;
-
-    // Reparenting a live WinForms Form owned by another process can break its own
-    // control-parent lifecycle (the reported Win32Exception 5023). Keep the window
-    // separate until cross-process embedding can be made safe and verified on Windows.
-    private const bool EnableCrossProcessEmbedding = false;
 
     public event Action StateChanged;
 
@@ -88,6 +84,7 @@ public sealed class BotWindowEmbedder : IDisposable
                 var startedAt = DateTime.UtcNow;
                 IntPtr candidate = IntPtr.Zero;
                 var candidateSince = DateTime.MinValue;
+                var previousChildCount = -1;
 
                 while (!token.IsCancellationRequested)
                 {
@@ -99,34 +96,29 @@ public sealed class BotWindowEmbedder : IDisposable
                     var hwnd = FindMainWindow(process.Id);
                     if (hwnd != IntPtr.Zero)
                     {
-                        if (hwnd != candidate)
+                        var children = CountChildWindows(hwnd);
+                        if (hwnd != candidate || children != previousChildCount)
                         {
                             candidate = hwnd;
                             candidateSince = DateTime.UtcNow;
+                            previousChildCount = children;
                         }
 
-                        var visibleFor = DateTime.UtcNow - candidateSince;
-                        var children = CountChildWindows(hwnd);
-                        var stable = visibleFor >= MinVisibleBeforeEmbed && children >= MinChildWindowsBeforeEmbed;
+                        var stableFor = DateTime.UtcNow - candidateSince;
+                        var stable = stableFor >= MinStableBeforeEmbed && children >= MinChildWindowsBeforeEmbed;
                         var gaveUpWaiting = DateTime.UtcNow - startedAt >= EmbedGiveUpAfter;
 
                         if (stable || gaveUpWaiting)
                         {
-                            var reason = EnableCrossProcessEmbedding && stable
-                                ? ""
-                                : stable
-                                    ? "Cross-process WinForms embedding is disabled for stability; keeping OasisBot in a separate window."
-                                    : "The OasisBot window did not become stable in time; keeping it separate to avoid disrupting WinForms initialization.";
-
                             await _dispatcher.InvokeAsync(() =>
                             {
                                 if (token.IsCancellationRequested || _disposed)
                                     return;
 
-                                if (EnableCrossProcessEmbedding && stable)
+                                if (stable)
                                     EmbedWindow(hwnd);
                                 else
-                                    UseSeparateWindowFallback(hwnd, reason);
+                                    UseSeparateWindowFallback(hwnd, "The OasisBot window did not become stable in time; keeping it separate to avoid disrupting WinForms initialization.");
                             });
                             return;
                         }
@@ -135,6 +127,7 @@ public sealed class BotWindowEmbedder : IDisposable
                     {
                         candidate = IntPtr.Zero;
                         candidateSince = DateTime.MinValue;
+                        previousChildCount = -1;
                     }
 
                     await Task.Delay(350, token).ConfigureAwait(false);
@@ -159,8 +152,10 @@ public sealed class BotWindowEmbedder : IDisposable
         _userHidden = false;
         if (_embedded && IsWindowAlive())
         {
+            // The HWND is already visible; the WPF host controls whether it is shown.
+            // Avoid another cross-process ShowWindow/WM_SHOWWINDOW round-trip into the
+            // bot's WinForms WndProc after reparenting.
             _wpfHost.Visibility = Visibility.Visible;
-            Win32.ShowWindow(_botHwnd, Win32.SW_SHOW);
             ResizeEmbedded();
         }
         else if (_fallback && IsWindowAlive())
@@ -180,8 +175,8 @@ public sealed class BotWindowEmbedder : IDisposable
         _userHidden = true;
         if (_embedded)
         {
-            if (IsWindowAlive())
-                Win32.ShowWindow(_botHwnd, Win32.SW_HIDE);
+            // Collapse the hosting surface instead of sending WM_SHOWWINDOW to the
+            // external WinForms form. Its native visibility is preserved for restore.
             _wpfHost.Visibility = Visibility.Collapsed;
         }
         else if (_fallback && IsWindowAlive())
@@ -284,9 +279,10 @@ public sealed class BotWindowEmbedder : IDisposable
         _fallback = false;
         Win32.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, Math.Max(1, _panel.ClientSize.Width), Math.Max(1, _panel.ClientSize.Height),
             Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_FRAMECHANGED);
+        // The window was already visible when selected. Keep that state; explicitly
+        // calling ShowWindow here can send WM_SHOWWINDOW through OasisBot's WinForms
+        // WndProc while its controls are still settling.
         _wpfHost.Visibility = _userHidden ? Visibility.Collapsed : Visibility.Visible;
-        if (!_userHidden)
-            Win32.ShowWindow(hwnd, Win32.SW_SHOW);
         ResizeEmbedded();
         _log?.Invoke("embedded the real OasisBot main window inside the Manager.");
         RaiseStateChanged();
