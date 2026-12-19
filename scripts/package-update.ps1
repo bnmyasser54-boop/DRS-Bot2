@@ -145,6 +145,15 @@ foreach ($name in ($candidates.Keys | Sort-Object)) {
     $selected += $name
 }
 
+# The Bridge plugin DLL and the Shared assembly it loads must always travel together so an
+# installed Bot/Data/Plugins folder is never left with a mismatched pair.
+$bridgeEntries = @($bridgeFiles | ForEach-Object { $bridgePrefix + $_ })
+if (@($selected | Where-Object { $bridgeEntries -contains $_ }).Count -gt 0) {
+    foreach ($entry in $bridgeEntries) {
+        if ($selected -notcontains $entry) { $selected += $entry }
+    }
+}
+
 # build-info.json is always refreshed (it carries the version/commit/build time of this build).
 if ($selected -notcontains 'build-info.json') { $selected += 'build-info.json' }
 $selected = @($selected | Sort-Object)

@@ -206,7 +206,7 @@ if ((Test-Path -LiteralPath $UpdateZip) -and (Test-Path -LiteralPath $Manifest))
     }
 
     $bridgeEntry = $updateByName['Bot/Data/Plugins/OasisManager.Bridge.dll']
-    Assert-True ($bridgeEntry.Size -gt 1024) 'Bridge DLL inside the update is non-empty'
+    Assert-True ($null -ne $bridgeEntry -and $bridgeEntry.Size -gt 1024) 'Bridge DLL inside the update is non-empty'
 }
 
 if ($script:failures -gt 0) {

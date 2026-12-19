@@ -147,6 +147,21 @@ jobs:
           dotnet publish src\OasisManager.Updater\OasisManager.Updater.csproj -c Release -r win-x86 --self-contained false -p:Version=$version -p:Platform=x86 -o artifacts\updater --nologo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Align the Bridge plugin Shared assembly with the Manager build
+        if: steps.changes.outputs.build == 'true' && steps.changes.outputs.manager == 'true'
+        shell: pwsh
+        run: |
+          # The Manager and the Bridge plugin must ship byte-identical OasisManager.Shared.dll files.
+          # When the Bridge is reused from a previous release (Manager-only change) its Shared.dll carries
+          # the old build version, so the freshly built Manager copy becomes the single Shared assembly
+          # for both the Manager root and Bot/Data/Plugins (Shared did not change in a Manager-only build).
+          New-Item -ItemType Directory -Force -Path artifacts\bridge | Out-Null
+          Copy-Item artifacts\app\OasisManager.Shared.dll artifacts\bridge\OasisManager.Shared.dll -Force
+          $a = (Get-FileHash artifacts\app\OasisManager.Shared.dll -Algorithm SHA256).Hash
+          $b = (Get-FileHash artifacts\bridge\OasisManager.Shared.dll -Algorithm SHA256).Hash
+          if ($a -ne $b) { throw 'Could not align OasisManager.Shared.dll between the Manager and the Bridge plugin folder.' }
+          if (-not (Test-Path artifacts\bridge\OasisManager.Bridge.dll)) { throw 'artifacts\bridge\OasisManager.Bridge.dll is missing; the Bridge was neither built nor reused.' }
+
       # ------------------------------------------------------------ packages
       - name: Build Lite package (OasisManager-Lite.zip)
         if: steps.changes.outputs.build == 'true' && steps.changes.outputs.manager == 'true'
