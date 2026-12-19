@@ -90,7 +90,6 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
   It then starts `Runtime\OasisBot.exe -p Default` with the Bridge environment variables. The Bot folder itself is never modified for the bundled bot (for an external folder, only the two Bridge DLLs are copied into its `Data\Plugins`).
 - Existing user data is never deleted or overwritten. Removing a profile only removes it from the Manager list; the `User` folder stays on disk. Renaming changes the display name only. Adding a profile reuses an existing folder only by adding a numeric suffix (e.g. `Name-2`).
 - Optional: building OasisBot from source with `patches/0001-respect-OASISBOT_USER_ROOT.patch` makes OasisBot honour `OASISBOT_USER_ROOT` directly (the Manager always sets it as well). This is **not required** for the stock portable.
-- Optional source patch `patches/0002-tolerate-client-exit-monitoring-access-denied.patch` handles Win32 error 5 when OasisBot registers for game-client exit events. It prevents that monitoring failure from crashing OasisBot after the client starts; it must be applied and built into OasisBot to affect the bot. The official prebuilt portable is intentionally hash-pinned and is not modified by this Manager.
 
 ### 3.2 Bridge (OasisBot side)
 
@@ -117,17 +116,16 @@ pwsh scripts/apply-patches.ps1 -SourceDir oasisbot-src -CheckOnly
   - **General**, **Skills**, **Protection** — only the settings whitelisted in `OasisManager.Shared/Settings/SettingsCatalog.cs`; each edit is sent immediately through the Bridge and reverted with a reason if rejected. General settings load when the Bridge connects; Skills/Protection load once a character is loaded.
   - **Logs** — live Manager log (`logs\manager.log`) and Bridge log (`logs\bridge.log`).
   - **Coverage** — honest feature matrix (`custom` / `partial` / `original-only`).
-  - **Original Bot** — the real OasisBot main window embedded in the Manager (never the splash screen); a separate-window fallback is available if embedding fails.
+  - **Original Bot** — the real OasisBot main window embedded via `WindowsFormsHost` + Win32 `SetParent` (never the splash screen).
   - **Settings** — external OasisBot 2.10.1 folder selection/reset, data folders, update info, version/about.
 - Notice banner shows successes/errors (for example "Character is not loaded. Log in through the Original Bot page first.").
 
 ### 3.4 Embedding the original window
 
 - `BotWindowEmbedder` waits for a top-level, visible window of the launched process whose title starts with `OasisBot` (not `Splash`), rectangle is at least 800×550 and class starts with `WindowsForms`.
-- The Manager waits until the same visible OasisBot window has at least one child control for five continuous seconds before embedding. Changes in child count during normal WinForms initialization do not restart the timer.
-- It saves the original window style, reparents the OasisBot window into the `WindowsFormsHost` panel, then applies the child styles and resizes it with the host.
-- It does not issue an extra `ShowWindow` call to the reparented OasisBot form; the WPF host controls embedded visibility, avoiding an unnecessary `WM_SHOWWINDOW` during WinForms initialization.
-- If the window does not stabilize within 30 seconds or `SetParent` is rejected, the Manager restores the original style and uses the separate-window fallback; **Show/Hide Original UI** controls the embedded host or fallback window.
+- Saves the original style, switches to a child style (`WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`), calls `SetParent` into a WinForms panel inside the `WindowsFormsHost`, resizes with the host.
+- If the style change or `SetParent` fails, it restores the exact original style, re-parents to the desktop and minimizes the window; the UI then reports "Separate window fallback" and Show/Hide Original UI operate on the separate window.
+- **Show/Hide Original UI** toggle the embedded host or the separate fallback window without closing the bot.
 - Closing the Manager stops any launched OasisBot process (graceful `WM_CLOSE`, then process-tree kill). Crashes are written to `%LOCALAPPDATA%\OasisManager\manager-crash.log` and the child process is killed by the crash handler.
 
 ---
@@ -258,7 +256,7 @@ Settings → **Choose OasisBot 2.10.1 folder…** accepts another folder only if
 
 ## 7. Change detection and CI
 
-`.github/workflows/ci.yml` runs on Windows for pushes to `main` and manual dispatch. It intentionally does not build pull requests; this avoids building the same change once for the PR and a second time after merge. The single main-branch run performs tests, package verification and publishing.
+`.github/workflows/ci.yml` runs on Windows for pushes to `main`, pull requests and manual dispatch:
 
 1. `scripts/detect-changes.ps1 -SelfTest` (change-detection rules are unit-tested in CI).
 2. Classifies the diff:
@@ -267,7 +265,7 @@ Settings → **Choose OasisBot 2.10.1 folder…** accepts another folder only if
    - `src/OasisManager.Shared/**` → both Manager and Bridge.
    - `patches/**`, `scripts/**`, `.github/**`, `Directory.Build.props`, `VERSION`, `.gitmodules`, `OASISBOT_REF.json`, or unknown paths → full rebuild.
    - `README.md`, `QUICKSTART-ar.md`, `docs/**`, `.gitignore` only → **no binary rebuild, no release**.
-3. A main push with no valid base commit or a manual `full_build` dispatch → full rebuild.
+3. First push / new branch / manual `full_build` → full rebuild.
 4. Restores, runs the protocol tests, downloads and hash-verifies the official OasisBot portable (cached), builds only what is needed, packs `OasisManager-Lite.zip` + `OasisManager-AutoUpdate.zip` + `OasisManager-Update.zip` + `update-manifest.json`, and runs `scripts/verify-package.ps1`.
 5. The `release` job (only on pushes to `main`, least-privilege `contents: write`) downloads the previous `OasisManager-AutoUpdate.zip` as baseline, uploads the new packages to the `latest-update` release and uploads `update-manifest.json` **last** so clients never see a manifest pointing at a missing zip.
 
