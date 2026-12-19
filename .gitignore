@@ -15,9 +15,10 @@ TestResults/
 # OasisBot source submodule checkout (only when explicitly initialised)
 oasisbot-src/
 
-# User data / secrets must never be committed
-Profiles/
-logs/
-updates/
+# User data / secrets must never be committed (anchored to the repository root so
+# source folders such as src/OasisManager.Shared/Updates are never ignored)
+/Profiles/
+/logs/
+/updates/
 *.env
 *.secret
