@@ -22,6 +22,10 @@ internal sealed class BridgeRuntime
 
     internal string StatusText => _statusText;
 
+    /// <summary>
+    /// Starts the authenticated Named Pipe server when OASISBOT_BRIDGE_PIPE and
+    /// OASISBOT_BRIDGE_TOKEN are present. Without them the Bridge stays completely disabled.
+    /// </summary>
     public void Start()
     {
         lock (_gate)
