@@ -1,0 +1,30 @@
+{
+  "product": "OasisBot",
+  "version": "2.10.1",
+  "sourceRepository": "https://github.com/Silkroad-Developer-Community/OasisBot",
+  "sourceTag": "2.10.1",
+  "sourceCommit": "333392804c241197e4b6895cb21cb3f1bf747ad5",
+  "releasePage": "https://github.com/Silkroad-Developer-Community/OasisBot/releases/tag/2.10.1",
+  "portable": {
+    "assetName": "OasisBot-Portable-2.10.1.zip",
+    "url": "https://github.com/Silkroad-Developer-Community/OasisBot/releases/download/2.10.1/OasisBot-Portable-2.10.1.zip",
+    "sha256": "80837c76f0146782b18a77ad4d58988df0b408487913c315b314e346df065a84",
+    "compression": "LZMA (extract with 7-Zip)"
+  },
+  "bridgeReference": {
+    "file": "RSBot.Core.dll",
+    "sha256": "f5b8582744ecb7034ad2922854955cc71b2fe1f6124ff864d154f9178179a4b9"
+  },
+  "submodule": {
+    "path": "oasisbot-src",
+    "url": "https://github.com/Silkroad-Developer-Community/OasisBot.git",
+    "commit": "333392804c241197e4b6895cb21cb3f1bf747ad5",
+    "optional": true,
+    "note": "Only needed to inspect/build OasisBot from source or to run scripts/apply-patches.ps1. Normal Manager and Bridge builds use the pinned official portable binaries."
+  },
+  "architectures": {
+    "oasisBot": "x86",
+    "managerLite": "x86 framework-dependent (.NET 8 Desktop Runtime x86 required)",
+    "managerFullPortable": "x86 self-contained (optional, explicit build only)"
+  }
+}

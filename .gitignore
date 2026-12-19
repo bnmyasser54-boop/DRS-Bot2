@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.user
+*.suo
+.vs/
+
+# Local OasisBot reference downloads (fetched by scripts/fetch-oasisbot.ps1)
+.botref/
+.cache/
+.oasis-ref/
+
+# OasisBot source submodule checkout (only when explicitly initialised)
+oasisbot-src/
+
+# User data / secrets must never be committed
+Profiles/
+logs/
+updates/
+*.env
+*.secret

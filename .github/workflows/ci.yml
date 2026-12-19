@@ -1,0 +1,254 @@
+name: Build, Test and Release
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      full_build:
+        description: 'Force a full rebuild (Manager + Bridge + packages)'
+        type: boolean
+        default: false
+      build_full_portable:
+        description: 'Also build the optional Full Portable (self-contained) package'
+        type: boolean
+        default: false
+
+# Least privilege by default. Only the release job (push to main / manual dispatch) gets
+# contents: write, and only it can publish the latest-update release.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  build:
+    name: Test, build and package
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+      version: ${{ steps.meta.outputs.version }}
+      commit: ${{ steps.meta.outputs.commit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Change detection self-test
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/detect-changes.ps1 -SelfTest
+
+      - name: Detect changes
+        id: changes
+        shell: pwsh
+        run: |
+          $base = '${{ github.event.before }}'
+          if ('${{ github.event_name }}' -eq 'pull_request') { $base = '${{ github.event.pull_request.base.sha }}' }
+          $params = @('-Base', $base, '-Head', 'HEAD')
+          if ('${{ inputs.full_build }}' -eq 'true' -or '${{ inputs.build_full_portable }}' -eq 'true') { $params += '-ForceFull' }
+          & pwsh -NoProfile -File scripts/detect-changes.ps1 @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compute build version
+        id: meta
+        shell: pwsh
+        run: |
+          $base = (Get-Content VERSION -Raw).Trim().TrimStart('v', 'V')
+          $version = $base
+          if ($env:GITHUB_RUN_NUMBER) { $version = "$base.$($env:GITHUB_RUN_NUMBER)" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "commit=$env:GITHUB_SHA" >> $env:GITHUB_OUTPUT
+          "built_at_utc=$([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))" >> $env:GITHUB_OUTPUT
+          Write-Host "Build version: $version ($env:GITHUB_SHA)"
+
+      # ------------------------------------------------------------ tests
+      - name: Protocol, settings and update tests
+        if: steps.changes.outputs.run_tests == 'true'
+        shell: pwsh
+        run: |
+          dotnet test tests\OasisManager.Tests\OasisManager.Tests.csproj -c Release --nologo --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ------------------------------------------------------------ official bot (pinned 2.10.1)
+      - name: Cache official OasisBot 2.10.1 Portable zip
+        if: steps.changes.outputs.build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: oasisbot-portable-2.10.1-80837c76f0146782b18a77ad4d58988df0b408487913c315b314e346df065a84
+
+      - name: Fetch and verify official OasisBot 2.10.1 Portable
+        if: steps.changes.outputs.build == 'true'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/fetch-oasisbot.ps1 -Destination .botref/bot -CacheDir .cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ------------------------------------------------------------ baseline binaries for Manager-only / Bridge-only builds
+      - name: Locate Bridge plugin binaries when the Bridge did not change
+        id: bridge
+        if: steps.changes.outputs.build == 'true' && steps.changes.outputs.bridge != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ok = $false
+          New-Item -ItemType Directory -Force -Path artifacts\previous | Out-Null
+          New-Item -ItemType Directory -Force -Path artifacts\bridge | Out-Null
+          gh release download latest-update --pattern OasisManager-Lite.zip --dir artifacts\previous --clobber
+          if ($LASTEXITCODE -eq 0 -and (Test-Path artifacts\previous\OasisManager-Lite.zip)) {
+            & 7z x artifacts\previous\OasisManager-Lite.zip "-oartifacts\previous\lite" -y | Out-Null
+            $pluginDir = 'artifacts\previous\lite\OasisManager\Bot\Data\Plugins'
+            if ((Test-Path "$pluginDir\OasisManager.Bridge.dll") -and (Test-Path "$pluginDir\OasisManager.Shared.dll")) {
+              Copy-Item "$pluginDir\OasisManager.Bridge.dll" artifacts\bridge\OasisManager.Bridge.dll -Force
+              Copy-Item "$pluginDir\OasisManager.Shared.dll" artifacts\bridge\OasisManager.Shared.dll -Force
+              $ok = $true
+              Write-Host 'Reused the Bridge plugin DLLs from the previously published Lite package (Bridge code did not change).'
+            }
+          }
+          if (-not $ok) {
+            Write-Host 'No previously published Lite package is available; the Bridge will be built from source.'
+            "fallback=true" >> $env:GITHUB_OUTPUT
+          }
+
+      # ------------------------------------------------------------ builds (only what changed)
+      - name: Build Bridge plugin
+        if: steps.changes.outputs.build == 'true' && (steps.changes.outputs.bridge == 'true' || steps.bridge.outputs.fallback == 'true')
+        shell: pwsh
+        run: |
+          dotnet build src\OasisManager.Bridge\OasisManager.Bridge.csproj -c Release -p:BotReferenceDir="$env:GITHUB_WORKSPACE\.botref\bot" -p:Version=${{ steps.meta.outputs.version }} -p:Platform=x86 -o artifacts\bridge --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and publish Manager and Updater (Lite, framework-dependent x86)
+        if: steps.changes.outputs.build == 'true' && steps.changes.outputs.manager == 'true'
+        shell: pwsh
+        run: |
+          $version = '${{ steps.meta.outputs.version }}'
+          dotnet publish src\OasisManager.App\OasisManager.App.csproj -c Release -r win-x86 --self-contained false -p:Version=$version -p:Platform=x86 -o artifacts\app --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src\OasisManager.Updater\OasisManager.Updater.csproj -c Release -r win-x86 --self-contained false -p:Version=$version -p:Platform=x86 -o artifacts\updater --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ------------------------------------------------------------ packages
+      - name: Build Lite package (OasisManager-Lite.zip)
+        if: steps.changes.outputs.build == 'true' && steps.changes.outputs.manager == 'true'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/package-lite.ps1 -Version '${{ steps.meta.outputs.version }}' -Commit '${{ steps.meta.outputs.commit }}' -BuiltAtUtc '${{ steps.meta.outputs.built_at_utc }}' -BotDir .botref\bot
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Fetch previous update package as diff baseline
+        if: steps.changes.outputs.build == 'true'
+        shell: pwsh
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts\baseline | Out-Null
+          gh release download latest-update --pattern OasisManager-AutoUpdate.zip --dir artifacts\baseline --clobber
+
+      - name: Build incremental update package and manifest
+        if: steps.changes.outputs.build == 'true'
+        shell: pwsh
+        run: |
+          $params = @('-Version', '${{ steps.meta.outputs.version }}', '-Commit', '${{ steps.meta.outputs.commit }}', '-BuiltAtUtc', '${{ steps.meta.outputs.built_at_utc }}')
+          if (Test-Path artifacts\baseline\OasisManager-AutoUpdate.zip) {
+            $params += @('-BaselineZip', 'artifacts\baseline\OasisManager-AutoUpdate.zip')
+          }
+          if ('${{ steps.changes.outputs.manager }}' -ne 'true') {
+            $params += '-SkipManagerFiles'
+          }
+          & pwsh -NoProfile -File scripts/package-update.ps1 @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Optional Full Portable build (explicit request only)
+        if: steps.changes.outputs.build == 'true' && inputs.build_full_portable == true
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/package-full.ps1 -Version '${{ steps.meta.outputs.version }}' -Commit '${{ steps.meta.outputs.commit }}' -BuiltAtUtc '${{ steps.meta.outputs.built_at_utc }}' -BotDir .botref\bot
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Inspect archives and manifest
+        if: steps.changes.outputs.build == 'true'
+        shell: pwsh
+        run: |
+          $params = @('-ExpectedVersion', '${{ steps.meta.outputs.version }}', '-ExpectedCommit', '${{ steps.meta.outputs.commit }}')
+          if (-not (Test-Path artifacts\packages\OasisManager-Lite.zip)) { $params += '-SkipLite' }
+          & pwsh -NoProfile -File scripts/verify-package.ps1 @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload packages
+        if: steps.changes.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages/*
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Publish latest-update release
+    needs: build
+    if: needs.build.outputs.build == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+
+      - name: Publish assets (manifest last)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path dist\OasisManager-AutoUpdate.zip)) { throw 'OasisManager-AutoUpdate.zip is missing from the build artifact.' }
+          if (-not (Test-Path dist\update-manifest.json)) { throw 'update-manifest.json is missing from the build artifact.' }
+
+          gh release view latest-update *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest-update --title 'OasisManager auto-update channel' --notes 'Stable auto-update channel for OasisManager. OasisManager-AutoUpdate.zip + update-manifest.json are used by the Manager; OasisManager-Lite.zip is the manual Lite install; OasisManager-Update.zip has the same bytes as the auto-update package; CHANGED-FILES.txt lists every entry of the latest update package.' --latest=false
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create the latest-update release.' }
+          }
+
+          $assets = @()
+          foreach ($name in @('OasisManager-AutoUpdate.zip', 'OasisManager-Update.zip', 'OasisManager-Lite.zip', 'OasisManager-Full-Portable.zip', 'CHANGED-FILES.txt')) {
+            $candidate = Join-Path 'dist' $name
+            if (Test-Path $candidate) { $assets += (Resolve-Path $candidate).Path }
+          }
+          if ($assets.Count -eq 0) { throw 'No release assets were found.' }
+          Write-Host ("Uploading: " + (($assets | ForEach-Object { Split-Path $_ -Leaf }) -join ', '))
+          gh release upload latest-update @assets --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Uploading release assets failed.' }
+
+          # The manifest goes last so clients never see a manifest that points at a missing package.
+          gh release upload latest-update (Resolve-Path dist\update-manifest.json).Path --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Uploading update-manifest.json failed.' }
+
+          Write-Host "Published OasisManager $env:VERSION ($env:COMMIT) to the latest-update release."

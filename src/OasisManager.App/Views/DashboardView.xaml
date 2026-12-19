@@ -1,0 +1,86 @@
+<UserControl x:Class="OasisManager.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,28">
+            <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource PageSubtitle}"
+                       Text="One place to see whether OasisBot is launched, the Bridge is connected, a character is loaded and the bot is running. Login, captcha and character selection always happen in the Original Bot page." />
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Session" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                        <Border Style="{StaticResource TonePillBorder}" Tag="{Binding BotStateTone}" Margin="10,0,0,0">
+                            <TextBlock Text="{Binding BotStateText}" Style="{StaticResource PillText}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,12" Text="{Binding ConnectionStateText}" />
+
+                    <UniformGrid Columns="4" Margin="0,0,0,12">
+                        <StackPanel Margin="0,0,12,10">
+                            <TextBlock Text="PROFILE" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding RunningProfileName}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,10">
+                            <TextBlock Text="CHARACTER" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding CharacterText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,10">
+                            <TextBlock Text="AGENT" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding AgentText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,10">
+                            <TextBlock Text="BOT BASE" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding BotBaseText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,10">
+                            <TextBlock Text="PROCESS ID" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding ProcessIdText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,10">
+                            <TextBlock Text="OASISBOT VERSION" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding BotVersionText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,10">
+                            <TextBlock Text="BRIDGE VERSION" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding BridgeVersionText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,10">
+                            <TextBlock Text="STATUS POLL" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="{Binding LastUpdateText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Start bot" Command="{Binding StartBotCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Stop bot" Command="{Binding StopBotCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Open Original UI" Command="{Binding OpenOriginalUiCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Launch OasisBot" Command="{Binding LaunchBotCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Close OasisBot" Command="{Binding CloseBotCommand}" Style="{StaticResource DangerButton}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,10,0,0"
+                               Text="'Start bot' and 'Stop bot' control the bot engine inside the already-running OasisBot process through the Bridge; they never launch a second bot. Use 'Launch OasisBot' to open the process and 'Close OasisBot' to end it." />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="How to start" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource BodyText}" Margin="0,8,0,0"
+                               Text="1.  Click Launch OasisBot in the sidebar. The real OasisBot main window opens inside the Original Bot page.&#x0a;2.  On first run, finish OasisBot's Silkroad folder prompt and log in yourself in that window. The Manager never types passwords, solves captchas or selects characters.&#x0a;3.  When the character is loaded, choose a botbase in the Original Bot page, then click Start bot here or in the sidebar.&#x0a;4.  Use General, Skills and Protection pages to change the whitelisted settings through the Bridge; everything else stays in the Original Bot page." />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Run status detail" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" Text="{Binding StatusTextLine}" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0"
+                               Text="The Manager shows a static coverage matrix until the Bridge connects, then requests the live report from the Bridge. The matrix is hand-maintained and never claims full parity with the original OasisBot UI." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

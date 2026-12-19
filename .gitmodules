@@ -1,0 +1,4 @@
+[submodule "oasisbot-src"]
+	path = oasisbot-src
+	url = https://github.com/Silkroad-Developer-Community/OasisBot.git
+	branch = .

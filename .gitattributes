@@ -1,0 +1,15 @@
+# Normalize text files to LF in the repository so scripts and patches behave identically on every machine.
+* text=auto eol=lf
+*.ps1 text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.cs text eol=lf
+*.xaml text eol=lf
+# Unified diffs must keep their exact bytes (context lines are CRLF from the OasisBot source).
+*.patch -text
+# Binaries
+*.dll binary
+*.exe binary
+*.zip binary
+*.png binary
+*.ico binary

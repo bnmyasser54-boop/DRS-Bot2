@@ -1,0 +1,91 @@
+<UserControl x:Class="OasisManager.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,28">
+            <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource PageSubtitle}"
+                       Text="Manager-level settings, folders and version information. OasisBot gameplay settings are on the General, Skills and Protection pages or in the Original Bot page." />
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="OasisBot folder" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" Text="{Binding BotFolderModeText}" />
+                    <TextBlock Style="{StaticResource MonoText}" Margin="0,6,0,0" Text="{Binding EffectiveBotSourceText}" TextWrapping="Wrap" />
+                    <Border Style="{StaticResource TonePillBorder}" Tag="{Binding BotFolderStatusTone}" Margin="0,10,0,0" HorizontalAlignment="Stretch">
+                        <TextBlock Text="{Binding BotFolderStatusText}" Style="{StaticResource PillText}" TextWrapping="Wrap" />
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="Choose OasisBot 2.10.1 folder…" Command="{Binding ChooseBotFolderCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Use bundled Bot folder" Command="{Binding ResetBotFolderCommand}" Style="{StaticResource SecondaryButton}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,10,0,0"
+                               Text="The bundled Bot folder is the official OasisBot 2.10.1 portable shipped with this package. An external folder is only accepted when it is OasisBot 2.10.1 (OasisBot.exe + RSBot.Core.dll with version 2.10.1). Profile data always lives under the Manager data folder, never inside the Bot folder." />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Folders" Style="{StaticResource CardTitle}" />
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Manager data" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DataRootText}" Style="{StaticResource MonoText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Installation" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding InstallDirText}" Style="{StaticResource MonoText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Profiles" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="%LOCALAPPDATA%\OasisManager\Profiles\&lt;profile&gt;\User (set as OASISBOT_USER_ROOT for each launched bot)" Style="{StaticResource MonoText}" TextWrapping="Wrap" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="Open data folder" Command="{Binding OpenDataFolderCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Open logs folder" Command="{Binding OpenLogsFolderCommand}" Style="{StaticResource SecondaryButton}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Updates" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" Text="{Binding UpdateDetail}" />
+                    <TextBlock Style="{StaticResource BodyText}" Margin="0,8,0,0"
+                               Text="The Manager checks the latest-update release on GitHub at startup and every 6 hours, verifies the package size and SHA-256 before applying, then restarts through OasisManager.Updater.exe. Updates only replace Manager files and the two Bridge plugin DLLs; your profiles and user data are never touched." />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="About" Style="{StaticResource CardTitle}" />
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Manager version" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CurrentVersionText}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Built (UTC)" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BuiltAtText}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Target bot" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TargetBotText}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Source" Style="{StaticResource LabelText}" Margin="0,2,10,8" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding RepositoryText}" Style="{StaticResource MonoText}" Margin="0,0,0,8" />
+                    </Grid>
+                    <Button Content="Open GitHub repository" Command="{Binding OpenRepositoryCommand}" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

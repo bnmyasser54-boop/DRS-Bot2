@@ -1,0 +1,80 @@
+diff --git a/Library/RSBot.Core/Components/ProfileManager.cs b/Library/RSBot.Core/Components/ProfileManager.cs
+index 3e4d89c..263f853 100644
+--- a/Library/RSBot.Core/Components/ProfileManager.cs
++++ b/Library/RSBot.Core/Components/ProfileManager.cs
+@@ -180,16 +180,16 @@ public class ProfileManager
+     /// <returns></returns>
+     public static string GetProfileConfigFileName()
+     {
+-        return Path.Combine(Kernel.BasePath, "User", "Profiles.rs");
++        return Path.Combine(Kernel.UserPath, "Profiles.rs");
+     }
+ 
+     public static string GetProfileFile(string profileName)
+     {
+-        return Path.Combine(Kernel.BasePath, "User", $"{profileName}.rs");
++        return Path.Combine(Kernel.UserPath, $"{profileName}.rs");
+     }
+ 
+     public static string GetProfileDirectory(string profileName)
+     {
+-        return Path.Combine(Kernel.BasePath, "User", profileName);
++        return Path.Combine(Kernel.UserPath, profileName);
+     }
+ }
+diff --git a/Library/RSBot.Core/Config/GeneralConfig.cs b/Library/RSBot.Core/Config/GeneralConfig.cs
+index be8f88b..c1bdfb6 100644
+--- a/Library/RSBot.Core/Config/GeneralConfig.cs
++++ b/Library/RSBot.Core/Config/GeneralConfig.cs
+@@ -15,7 +15,7 @@ public static class GeneralConfig
+     /// </summary>
+     public static void Load()
+     {
+-        var path = Path.Combine(Kernel.BasePath, "User", "Settings.rs");
++        var path = Path.Combine(Kernel.UserPath, "Settings.rs");
+         _config = new Config(path);
+     }
+ 
+diff --git a/Library/RSBot.Core/Config/GlobalConfig.cs b/Library/RSBot.Core/Config/GlobalConfig.cs
+index 568db50..7f3ad9b 100644
+--- a/Library/RSBot.Core/Config/GlobalConfig.cs
++++ b/Library/RSBot.Core/Config/GlobalConfig.cs
+@@ -18,7 +18,7 @@ public static class GlobalConfig
+     /// </summary>
+     public static void Load()
+     {
+-        var path = Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile + ".rs");
++        var path = Path.Combine(Kernel.UserPath, ProfileManager.SelectedProfile + ".rs");
+ 
+         _config = new Config(path);
+ 
+diff --git a/Library/RSBot.Core/Kernel.cs b/Library/RSBot.Core/Kernel.cs
+index eee7d35..a4552e6 100644
+--- a/Library/RSBot.Core/Kernel.cs
++++ b/Library/RSBot.Core/Kernel.cs
+@@ -1,4 +1,5 @@
+ using System;
++using System.IO;
+ using System.Linq;
+ using System.Threading;
+ using System.Threading.Tasks;
+@@ -69,6 +70,19 @@ public static class Kernel
+     /// </summary>
+     public static string BasePath => AppDomain.CurrentDomain.BaseDirectory;
+ 
++    /// <summary>
++    ///     Root folder of all per-user data ("User" by default). The OASISBOT_USER_ROOT environment variable
++    ///     overrides it so the Manager can keep every profile in its own folder.
++    /// </summary>
++    public static string UserPath
++    {
++        get
++        {
++            var overridden = Environment.GetEnvironmentVariable("OASISBOT_USER_ROOT");
++            return string.IsNullOrWhiteSpace(overridden) ? Path.Combine(BasePath, "User") : overridden;
++        }
++    }
++
+     /// <summary>
+     /// Returns a value indicating if the NavMeshApi should be used or not.
+     /// </summary>

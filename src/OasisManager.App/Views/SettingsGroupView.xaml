@@ -1,0 +1,83 @@
+<UserControl x:Class="OasisManager.App.Views.SettingsGroupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,28">
+            <TextBlock Text="{Binding GroupTitle}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="{Binding GroupSubtitle}" Style="{StaticResource PageSubtitle}" />
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource TonePillBorder}" Tag="{Binding StatusTone}" VerticalAlignment="Center">
+                        <TextBlock Text="Bridge settings" Style="{StaticResource PillText}" />
+                    </Border>
+                    <TextBlock Style="{StaticResource BodyText}" Margin="10,0,0,0" VerticalAlignment="Center"
+                               Text="Changes are sent to OasisBot immediately. If the Bridge rejects a value it is reverted and the reason is shown below." />
+                    <Button Content="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource SmallButton}" Margin="12,0,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource NoticeBorder}" Margin="0,0,0,14" Visibility="{Binding StatusVisibility}">
+                <TextBlock Style="{StaticResource BodyText}" Text="{Binding StatusMessage}" />
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding UnavailableVisibility}">
+                <StackPanel>
+                    <TextBlock Text="Not available yet" Style="{StaticResource CardTitle}" />
+                    <TextBlock Style="{StaticResource BodyText}" Margin="0,8,0,0" Text="{Binding UnavailableMessage}" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Sections}" Visibility="{Binding ContentVisibility}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" Margin="0,0,0,10"
+                                           Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#232A34" BorderThickness="0,1,0,0" Padding="0,10">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" Margin="0,2,0,0"
+                                                                   Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
+                                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" FontFamily="Consolas" FontSize="11"
+                                                                   Visibility="{Binding IsInt, Converter={StaticResource BoolToVisibility}}">
+                                                            <Run Text="{Binding Name, Mode=OneWay}" />
+                                                            <Run Text="  ·  " />
+                                                            <Run Text="{Binding RangeText, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+
+                                                    <CheckBox Grid.Column="1" Style="{StaticResource SettingCheckBox}"
+                                                              Visibility="{Binding IsBool, Converter={StaticResource BoolToVisibility}}" />
+
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                                Visibility="{Binding IsInt, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBox Text="{Binding IntText, UpdateSourceTrigger=LostFocus}"
+                                                                 IsEnabled="{Binding IsEditable}"
+                                                                 Width="84" Padding="6,4" FontSize="13"
+                                                                 Background="#0E1116" Foreground="#E6EAF0" BorderBrush="#2A323D"
+                                                                 CaretBrush="#E6EAF0" HorizontalContentAlignment="Right" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
